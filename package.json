@@ -1,0 +1,11 @@
+{
+  "name": "fpa-variance-reporter",
+  "version": "1.0.0",
+  "description": "n8n + Claude workflow that turns monthly budget vs actuals into a management variance report",
+  "scripts": {
+    "data": "python3 data/generate_data.py && python3 scripts/build_workbook.py",
+    "build": "node scripts/build_workflow.js",
+    "test": "node --test tests/*.test.js && python3 tests/crosscheck.py"
+  },
+  "license": "MIT"
+}

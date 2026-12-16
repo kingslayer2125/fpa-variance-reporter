@@ -1,0 +1,325 @@
+month,department,gl_code,account,category,amount
+2025-01,Sales,4000,Store revenue,Revenue,840000
+2025-01,Sales,4100,Online revenue,Revenue,560000
+2025-01,Sales,4200,Wholesale revenue,Revenue,175000
+2025-01,Sales,5000,Cost of goods sold,COGS,756000
+2025-01,Sales,5100,Payment processing fees,COGS,23600
+2025-01,Sales,6000,Salaries,Opex,180000
+2025-01,Sales,6010,Sales commissions,Opex,31500
+2025-01,Operations,5200,Inbound freight,COGS,45500
+2025-01,Operations,5300,Outbound delivery,COGS,56000
+2025-01,Operations,6000,Salaries,Opex,120000
+2025-01,Operations,6100,Warehouse rent,Opex,60000
+2025-01,Operations,6110,Utilities,Opex,18000
+2025-01,Operations,6120,Packaging,Opex,16800
+2025-01,Marketing,6000,Salaries,Opex,60000
+2025-01,Marketing,6200,Paid search,Opex,50000
+2025-01,Marketing,6210,Paid social,Opex,40000
+2025-01,Marketing,6220,Influencer partnerships,Opex,15000
+2025-01,Marketing,6230,Events and sponsorships,Opex,10000
+2025-01,Technology,6000,Salaries,Opex,80000
+2025-01,Technology,6300,Software subscriptions,Opex,18000
+2025-01,Technology,6310,Cloud hosting,Opex,14000
+2025-01,Technology,6320,Contractors,Opex,20000
+2025-01,Finance & Admin,6000,Salaries,Opex,50000
+2025-01,Finance & Admin,6400,Audit and legal,Opex,11000
+2025-01,Finance & Admin,6410,Insurance,Opex,8000
+2025-01,Finance & Admin,6420,Office rent,Opex,20000
+2025-01,Finance & Admin,6430,Bank charges,Opex,3000
+2025-02,Sales,4000,Store revenue,Revenue,840000
+2025-02,Sales,4100,Online revenue,Revenue,560000
+2025-02,Sales,4200,Wholesale revenue,Revenue,175000
+2025-02,Sales,5000,Cost of goods sold,COGS,756000
+2025-02,Sales,5100,Payment processing fees,COGS,23600
+2025-02,Sales,6000,Salaries,Opex,180000
+2025-02,Sales,6010,Sales commissions,Opex,31500
+2025-02,Operations,5200,Inbound freight,COGS,45500
+2025-02,Operations,5300,Outbound delivery,COGS,56000
+2025-02,Operations,6000,Salaries,Opex,120000
+2025-02,Operations,6100,Warehouse rent,Opex,60000
+2025-02,Operations,6110,Utilities,Opex,18000
+2025-02,Operations,6120,Packaging,Opex,16800
+2025-02,Marketing,6000,Salaries,Opex,60000
+2025-02,Marketing,6200,Paid search,Opex,50000
+2025-02,Marketing,6210,Paid social,Opex,40000
+2025-02,Marketing,6220,Influencer partnerships,Opex,15000
+2025-02,Marketing,6230,Events and sponsorships,Opex,10000
+2025-02,Technology,6000,Salaries,Opex,80000
+2025-02,Technology,6300,Software subscriptions,Opex,18000
+2025-02,Technology,6310,Cloud hosting,Opex,14000
+2025-02,Technology,6320,Contractors,Opex,20000
+2025-02,Finance & Admin,6000,Salaries,Opex,50000
+2025-02,Finance & Admin,6400,Audit and legal,Opex,11000
+2025-02,Finance & Admin,6410,Insurance,Opex,8000
+2025-02,Finance & Admin,6420,Office rent,Opex,20000
+2025-02,Finance & Admin,6430,Bank charges,Opex,3000
+2025-03,Sales,4000,Store revenue,Revenue,1020000
+2025-03,Sales,4100,Online revenue,Revenue,680000
+2025-03,Sales,4200,Wholesale revenue,Revenue,212500
+2025-03,Sales,5000,Cost of goods sold,COGS,918000
+2025-03,Sales,5100,Payment processing fees,COGS,28700
+2025-03,Sales,6000,Salaries,Opex,180000
+2025-03,Sales,6010,Sales commissions,Opex,38200
+2025-03,Operations,5200,Inbound freight,COGS,55200
+2025-03,Operations,5300,Outbound delivery,COGS,68000
+2025-03,Operations,6000,Salaries,Opex,120000
+2025-03,Operations,6100,Warehouse rent,Opex,60000
+2025-03,Operations,6110,Utilities,Opex,18000
+2025-03,Operations,6120,Packaging,Opex,20400
+2025-03,Marketing,6000,Salaries,Opex,60000
+2025-03,Marketing,6200,Paid search,Opex,50000
+2025-03,Marketing,6210,Paid social,Opex,40000
+2025-03,Marketing,6220,Influencer partnerships,Opex,15000
+2025-03,Marketing,6230,Events and sponsorships,Opex,10000
+2025-03,Technology,6000,Salaries,Opex,80000
+2025-03,Technology,6300,Software subscriptions,Opex,18000
+2025-03,Technology,6310,Cloud hosting,Opex,14000
+2025-03,Technology,6320,Contractors,Opex,20000
+2025-03,Finance & Admin,6000,Salaries,Opex,50000
+2025-03,Finance & Admin,6400,Audit and legal,Opex,11000
+2025-03,Finance & Admin,6410,Insurance,Opex,8000
+2025-03,Finance & Admin,6420,Office rent,Opex,20000
+2025-03,Finance & Admin,6430,Bank charges,Opex,3000
+2025-04,Sales,4000,Store revenue,Revenue,1200000
+2025-04,Sales,4100,Online revenue,Revenue,800000
+2025-04,Sales,4200,Wholesale revenue,Revenue,250000
+2025-04,Sales,5000,Cost of goods sold,COGS,1080000
+2025-04,Sales,5100,Payment processing fees,COGS,33800
+2025-04,Sales,6000,Salaries,Opex,180000
+2025-04,Sales,6010,Sales commissions,Opex,45000
+2025-04,Operations,5200,Inbound freight,COGS,65000
+2025-04,Operations,5300,Outbound delivery,COGS,80000
+2025-04,Operations,6000,Salaries,Opex,120000
+2025-04,Operations,6100,Warehouse rent,Opex,60000
+2025-04,Operations,6110,Utilities,Opex,18000
+2025-04,Operations,6120,Packaging,Opex,24000
+2025-04,Marketing,6000,Salaries,Opex,60000
+2025-04,Marketing,6200,Paid search,Opex,50000
+2025-04,Marketing,6210,Paid social,Opex,40000
+2025-04,Marketing,6220,Influencer partnerships,Opex,15000
+2025-04,Marketing,6230,Events and sponsorships,Opex,10000
+2025-04,Technology,6000,Salaries,Opex,80000
+2025-04,Technology,6300,Software subscriptions,Opex,18000
+2025-04,Technology,6310,Cloud hosting,Opex,14000
+2025-04,Technology,6320,Contractors,Opex,20000
+2025-04,Finance & Admin,6000,Salaries,Opex,50000
+2025-04,Finance & Admin,6400,Audit and legal,Opex,11000
+2025-04,Finance & Admin,6410,Insurance,Opex,8000
+2025-04,Finance & Admin,6420,Office rent,Opex,20000
+2025-04,Finance & Admin,6430,Bank charges,Opex,3000
+2025-05,Sales,4000,Store revenue,Revenue,1320000
+2025-05,Sales,4100,Online revenue,Revenue,880000
+2025-05,Sales,4200,Wholesale revenue,Revenue,275000
+2025-05,Sales,5000,Cost of goods sold,COGS,1188000
+2025-05,Sales,5100,Payment processing fees,COGS,37100
+2025-05,Sales,6000,Salaries,Opex,180000
+2025-05,Sales,6010,Sales commissions,Opex,49500
+2025-05,Operations,5200,Inbound freight,COGS,71500
+2025-05,Operations,5300,Outbound delivery,COGS,88000
+2025-05,Operations,6000,Salaries,Opex,120000
+2025-05,Operations,6100,Warehouse rent,Opex,60000
+2025-05,Operations,6110,Utilities,Opex,18000
+2025-05,Operations,6120,Packaging,Opex,26400
+2025-05,Marketing,6000,Salaries,Opex,60000
+2025-05,Marketing,6200,Paid search,Opex,50000
+2025-05,Marketing,6210,Paid social,Opex,40000
+2025-05,Marketing,6220,Influencer partnerships,Opex,15000
+2025-05,Marketing,6230,Events and sponsorships,Opex,10000
+2025-05,Technology,6000,Salaries,Opex,80000
+2025-05,Technology,6300,Software subscriptions,Opex,18000
+2025-05,Technology,6310,Cloud hosting,Opex,14000
+2025-05,Technology,6320,Contractors,Opex,20000
+2025-05,Finance & Admin,6000,Salaries,Opex,50000
+2025-05,Finance & Admin,6400,Audit and legal,Opex,11000
+2025-05,Finance & Admin,6410,Insurance,Opex,8000
+2025-05,Finance & Admin,6420,Office rent,Opex,20000
+2025-05,Finance & Admin,6430,Bank charges,Opex,3000
+2025-06,Sales,4000,Store revenue,Revenue,1440000
+2025-06,Sales,4100,Online revenue,Revenue,960000
+2025-06,Sales,4200,Wholesale revenue,Revenue,300000
+2025-06,Sales,5000,Cost of goods sold,COGS,1296000
+2025-06,Sales,5100,Payment processing fees,COGS,40500
+2025-06,Sales,6000,Salaries,Opex,180000
+2025-06,Sales,6010,Sales commissions,Opex,54000
+2025-06,Operations,5200,Inbound freight,COGS,78000
+2025-06,Operations,5300,Outbound delivery,COGS,96000
+2025-06,Operations,6000,Salaries,Opex,120000
+2025-06,Operations,6100,Warehouse rent,Opex,60000
+2025-06,Operations,6110,Utilities,Opex,18000
+2025-06,Operations,6120,Packaging,Opex,28800
+2025-06,Marketing,6000,Salaries,Opex,60000
+2025-06,Marketing,6200,Paid search,Opex,50000
+2025-06,Marketing,6210,Paid social,Opex,40000
+2025-06,Marketing,6220,Influencer partnerships,Opex,15000
+2025-06,Marketing,6230,Events and sponsorships,Opex,10000
+2025-06,Technology,6000,Salaries,Opex,80000
+2025-06,Technology,6300,Software subscriptions,Opex,18000
+2025-06,Technology,6310,Cloud hosting,Opex,14000
+2025-06,Technology,6320,Contractors,Opex,20000
+2025-06,Finance & Admin,6000,Salaries,Opex,50000
+2025-06,Finance & Admin,6400,Audit and legal,Opex,11000
+2025-06,Finance & Admin,6410,Insurance,Opex,8000
+2025-06,Finance & Admin,6420,Office rent,Opex,20000
+2025-06,Finance & Admin,6430,Bank charges,Opex,3000
+2025-07,Sales,4000,Store revenue,Revenue,1500000
+2025-07,Sales,4100,Online revenue,Revenue,1000000
+2025-07,Sales,4200,Wholesale revenue,Revenue,312500
+2025-07,Sales,5000,Cost of goods sold,COGS,1350000
+2025-07,Sales,5100,Payment processing fees,COGS,42200
+2025-07,Sales,6000,Salaries,Opex,180000
+2025-07,Sales,6010,Sales commissions,Opex,56200
+2025-07,Operations,5200,Inbound freight,COGS,81200
+2025-07,Operations,5300,Outbound delivery,COGS,100000
+2025-07,Operations,6000,Salaries,Opex,120000
+2025-07,Operations,6100,Warehouse rent,Opex,60000
+2025-07,Operations,6110,Utilities,Opex,18000
+2025-07,Operations,6120,Packaging,Opex,30000
+2025-07,Marketing,6000,Salaries,Opex,60000
+2025-07,Marketing,6200,Paid search,Opex,50000
+2025-07,Marketing,6210,Paid social,Opex,40000
+2025-07,Marketing,6220,Influencer partnerships,Opex,15000
+2025-07,Marketing,6230,Events and sponsorships,Opex,10000
+2025-07,Technology,6000,Salaries,Opex,80000
+2025-07,Technology,6300,Software subscriptions,Opex,18000
+2025-07,Technology,6310,Cloud hosting,Opex,14000
+2025-07,Technology,6320,Contractors,Opex,20000
+2025-07,Finance & Admin,6000,Salaries,Opex,50000
+2025-07,Finance & Admin,6400,Audit and legal,Opex,11000
+2025-07,Finance & Admin,6410,Insurance,Opex,8000
+2025-07,Finance & Admin,6420,Office rent,Opex,20000
+2025-07,Finance & Admin,6430,Bank charges,Opex,3000
+2025-08,Sales,4000,Store revenue,Revenue,1380000
+2025-08,Sales,4100,Online revenue,Revenue,920000
+2025-08,Sales,4200,Wholesale revenue,Revenue,287500
+2025-08,Sales,5000,Cost of goods sold,COGS,1242000
+2025-08,Sales,5100,Payment processing fees,COGS,38800
+2025-08,Sales,6000,Salaries,Opex,180000
+2025-08,Sales,6010,Sales commissions,Opex,51700
+2025-08,Operations,5200,Inbound freight,COGS,74800
+2025-08,Operations,5300,Outbound delivery,COGS,92000
+2025-08,Operations,6000,Salaries,Opex,120000
+2025-08,Operations,6100,Warehouse rent,Opex,60000
+2025-08,Operations,6110,Utilities,Opex,18000
+2025-08,Operations,6120,Packaging,Opex,27600
+2025-08,Marketing,6000,Salaries,Opex,60000
+2025-08,Marketing,6200,Paid search,Opex,50000
+2025-08,Marketing,6210,Paid social,Opex,40000
+2025-08,Marketing,6220,Influencer partnerships,Opex,15000
+2025-08,Marketing,6230,Events and sponsorships,Opex,10000
+2025-08,Technology,6000,Salaries,Opex,80000
+2025-08,Technology,6300,Software subscriptions,Opex,18000
+2025-08,Technology,6310,Cloud hosting,Opex,14000
+2025-08,Technology,6320,Contractors,Opex,20000
+2025-08,Finance & Admin,6000,Salaries,Opex,50000
+2025-08,Finance & Admin,6400,Audit and legal,Opex,11000
+2025-08,Finance & Admin,6410,Insurance,Opex,8000
+2025-08,Finance & Admin,6420,Office rent,Opex,20000
+2025-08,Finance & Admin,6430,Bank charges,Opex,3000
+2025-09,Sales,4000,Store revenue,Revenue,1140000
+2025-09,Sales,4100,Online revenue,Revenue,760000
+2025-09,Sales,4200,Wholesale revenue,Revenue,237500
+2025-09,Sales,5000,Cost of goods sold,COGS,1026000
+2025-09,Sales,5100,Payment processing fees,COGS,32100
+2025-09,Sales,6000,Salaries,Opex,180000
+2025-09,Sales,6010,Sales commissions,Opex,42800
+2025-09,Operations,5200,Inbound freight,COGS,61800
+2025-09,Operations,5300,Outbound delivery,COGS,76000
+2025-09,Operations,6000,Salaries,Opex,120000
+2025-09,Operations,6100,Warehouse rent,Opex,60000
+2025-09,Operations,6110,Utilities,Opex,18000
+2025-09,Operations,6120,Packaging,Opex,22800
+2025-09,Marketing,6000,Salaries,Opex,60000
+2025-09,Marketing,6200,Paid search,Opex,50000
+2025-09,Marketing,6210,Paid social,Opex,40000
+2025-09,Marketing,6220,Influencer partnerships,Opex,15000
+2025-09,Marketing,6230,Events and sponsorships,Opex,10000
+2025-09,Technology,6000,Salaries,Opex,80000
+2025-09,Technology,6300,Software subscriptions,Opex,18000
+2025-09,Technology,6310,Cloud hosting,Opex,14000
+2025-09,Technology,6320,Contractors,Opex,20000
+2025-09,Finance & Admin,6000,Salaries,Opex,50000
+2025-09,Finance & Admin,6400,Audit and legal,Opex,11000
+2025-09,Finance & Admin,6410,Insurance,Opex,8000
+2025-09,Finance & Admin,6420,Office rent,Opex,20000
+2025-09,Finance & Admin,6430,Bank charges,Opex,3000
+2025-10,Sales,4000,Store revenue,Revenue,1020000
+2025-10,Sales,4100,Online revenue,Revenue,680000
+2025-10,Sales,4200,Wholesale revenue,Revenue,212500
+2025-10,Sales,5000,Cost of goods sold,COGS,918000
+2025-10,Sales,5100,Payment processing fees,COGS,28700
+2025-10,Sales,6000,Salaries,Opex,180000
+2025-10,Sales,6010,Sales commissions,Opex,38200
+2025-10,Operations,5200,Inbound freight,COGS,55200
+2025-10,Operations,5300,Outbound delivery,COGS,68000
+2025-10,Operations,6000,Salaries,Opex,120000
+2025-10,Operations,6100,Warehouse rent,Opex,60000
+2025-10,Operations,6110,Utilities,Opex,18000
+2025-10,Operations,6120,Packaging,Opex,20400
+2025-10,Marketing,6000,Salaries,Opex,60000
+2025-10,Marketing,6200,Paid search,Opex,50000
+2025-10,Marketing,6210,Paid social,Opex,40000
+2025-10,Marketing,6220,Influencer partnerships,Opex,15000
+2025-10,Marketing,6230,Events and sponsorships,Opex,10000
+2025-10,Technology,6000,Salaries,Opex,80000
+2025-10,Technology,6300,Software subscriptions,Opex,18000
+2025-10,Technology,6310,Cloud hosting,Opex,14000
+2025-10,Technology,6320,Contractors,Opex,20000
+2025-10,Finance & Admin,6000,Salaries,Opex,50000
+2025-10,Finance & Admin,6400,Audit and legal,Opex,11000
+2025-10,Finance & Admin,6410,Insurance,Opex,8000
+2025-10,Finance & Admin,6420,Office rent,Opex,20000
+2025-10,Finance & Admin,6430,Bank charges,Opex,3000
+2025-11,Sales,4000,Store revenue,Revenue,1260000
+2025-11,Sales,4100,Online revenue,Revenue,840000
+2025-11,Sales,4200,Wholesale revenue,Revenue,262500
+2025-11,Sales,5000,Cost of goods sold,COGS,1134000
+2025-11,Sales,5100,Payment processing fees,COGS,35400
+2025-11,Sales,6000,Salaries,Opex,180000
+2025-11,Sales,6010,Sales commissions,Opex,47200
+2025-11,Operations,5200,Inbound freight,COGS,68200
+2025-11,Operations,5300,Outbound delivery,COGS,84000
+2025-11,Operations,6000,Salaries,Opex,120000
+2025-11,Operations,6100,Warehouse rent,Opex,60000
+2025-11,Operations,6110,Utilities,Opex,18000
+2025-11,Operations,6120,Packaging,Opex,25200
+2025-11,Marketing,6000,Salaries,Opex,60000
+2025-11,Marketing,6200,Paid search,Opex,50000
+2025-11,Marketing,6210,Paid social,Opex,40000
+2025-11,Marketing,6220,Influencer partnerships,Opex,15000
+2025-11,Marketing,6230,Events and sponsorships,Opex,10000
+2025-11,Technology,6000,Salaries,Opex,80000
+2025-11,Technology,6300,Software subscriptions,Opex,18000
+2025-11,Technology,6310,Cloud hosting,Opex,14000
+2025-11,Technology,6320,Contractors,Opex,20000
+2025-11,Finance & Admin,6000,Salaries,Opex,50000
+2025-11,Finance & Admin,6400,Audit and legal,Opex,11000
+2025-11,Finance & Admin,6410,Insurance,Opex,8000
+2025-11,Finance & Admin,6420,Office rent,Opex,20000
+2025-11,Finance & Admin,6430,Bank charges,Opex,3000
+2025-12,Sales,4000,Store revenue,Revenue,1440000
+2025-12,Sales,4100,Online revenue,Revenue,960000
+2025-12,Sales,4200,Wholesale revenue,Revenue,300000
+2025-12,Sales,5000,Cost of goods sold,COGS,1296000
+2025-12,Sales,5100,Payment processing fees,COGS,40500
+2025-12,Sales,6000,Salaries,Opex,180000
+2025-12,Sales,6010,Sales commissions,Opex,54000
+2025-12,Operations,5200,Inbound freight,COGS,78000
+2025-12,Operations,5300,Outbound delivery,COGS,96000
+2025-12,Operations,6000,Salaries,Opex,120000
+2025-12,Operations,6100,Warehouse rent,Opex,60000
+2025-12,Operations,6110,Utilities,Opex,18000
+2025-12,Operations,6120,Packaging,Opex,28800
+2025-12,Marketing,6000,Salaries,Opex,60000
+2025-12,Marketing,6200,Paid search,Opex,50000
+2025-12,Marketing,6210,Paid social,Opex,40000
+2025-12,Marketing,6220,Influencer partnerships,Opex,15000
+2025-12,Marketing,6230,Events and sponsorships,Opex,10000
+2025-12,Technology,6000,Salaries,Opex,80000
+2025-12,Technology,6300,Software subscriptions,Opex,18000
+2025-12,Technology,6310,Cloud hosting,Opex,14000
+2025-12,Technology,6320,Contractors,Opex,20000
+2025-12,Finance & Admin,6000,Salaries,Opex,50000
+2025-12,Finance & Admin,6400,Audit and legal,Opex,11000
+2025-12,Finance & Admin,6410,Insurance,Opex,8000
+2025-12,Finance & Admin,6420,Office rent,Opex,20000
+2025-12,Finance & Admin,6430,Bank charges,Opex,3000

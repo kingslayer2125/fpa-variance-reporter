@@ -1,0 +1,6 @@
+key,value,description
+pct_threshold,0.05,Flag if |variance %| is at least this (5%)
+abs_threshold,10000,Always flag if |variance £| is at least this
+floor,2000,Minimum £ variance for the % rule to apply
+company,Kestrel Outdoor Co.,Company name used in the report
+currency,GBP,Reporting currency

@@ -1,0 +1,518 @@
+{
+  "name": "Kestrel FP&A Variance Reporter",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Run Report",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "m1",
+              "name": "report_month",
+              "value": "2025-09",
+              "type": "string"
+            },
+            {
+              "id": "m2",
+              "name": "report_to",
+              "value": "you@example.com",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Set Report Month",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Budget",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "name": "Read Budget",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        660,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Actuals",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "name": "Read Actuals",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Config",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "name": "Read Config",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1100,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Notes",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "name": "Read Notes",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1320,
+        300
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// ---- shared logic (src/variance.js) ----\n// Core variance logic. Pure functions: no n8n or Google APIs here.\n// The same code is embedded in the n8n Code nodes by scripts/build_workflow.js,\n// and tested directly by tests/variance.test.js.\n\nconst REVENUE = 'Revenue';\n\nfunction num(v) {\n  const n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[£,\\s]/g, ''));\n  return Number.isFinite(n) ? n : NaN;\n}\n\nfunction key(r) {\n  return `${r.month}|${r.department}|${r.gl_code}`;\n}\n\n// Pair every budget line with its actual for one month. Throws if data is missing.\nfunction matchRows(budget, actuals, month) {\n  const b = budget.filter(r => r.month === month);\n  const a = actuals.filter(r => r.month === month);\n  if (b.length === 0) throw new Error(`No budget rows for ${month}`);\n  if (a.length === 0) throw new Error(`No actual rows for ${month}`);\n  const actualByKey = new Map(a.map(r => [key(r), r]));\n  const missing = [];\n  const lines = b.map(r => {\n    const act = actualByKey.get(key(r));\n    if (!act) missing.push(`${r.department} ${r.gl_code} ${r.account}`);\n    return {\n      month, department: r.department, gl_code: Number(r.gl_code), account: r.account,\n      category: r.category, budget: num(r.amount), actual: act ? num(act.amount) : NaN,\n    };\n  });\n  if (missing.length) throw new Error(`Missing actuals for ${month}: ${missing.join('; ')}`);\n  if (a.length !== b.length) throw new Error(`Row count mismatch for ${month}: budget ${b.length}, actuals ${a.length}`);\n  return lines;\n}\n\nfunction readConfig(rows) {\n  const c = Object.fromEntries(rows.map(r => [r.key, r.value]));\n  return {\n    pct: num(c.pct_threshold ?? 0.05),\n    abs: num(c.abs_threshold ?? 10000),\n    floor: num(c.floor ?? 2000),\n    company: c.company || 'Company',\n  };\n}\n\n// Favourable if revenue is above plan or a cost is below plan.\nfunction direction(category, variance) {\n  if (variance === 0) return '-';\n  const good = category === REVENUE ? variance > 0 : variance < 0;\n  return good ? 'F' : 'U';\n}\n\nfunction isMaterial(variance, pct, cfg) {\n  const v = Math.abs(variance);\n  return v >= cfg.abs || (Math.abs(pct) >= cfg.pct && v >= cfg.floor);\n}\n\nfunction computeVariances(lines, cfg) {\n  return lines.map(l => {\n    const variance = l.actual - l.budget;\n    const pct = l.budget === 0 ? 0 : variance / Math.abs(l.budget);\n    return {\n      ...l,\n      variance,\n      variance_pct: Math.round(pct * 10000) / 10000,\n      direction: direction(l.category, variance),\n      material: isMaterial(variance, pct, cfg) ? 'Y' : 'N',\n    };\n  });\n}\n\n// Roll lines up to Revenue, COGS, Gross Profit, Opex, EBITDA.\nfunction buildSummary(lines) {\n  const sum = (cat, field) => lines.filter(l => l.category === cat).reduce((s, l) => s + l[field], 0);\n  const t = {};\n  for (const f of ['budget', 'actual']) {\n    t[f] = { rev: sum('Revenue', f), cogs: sum('COGS', f), opex: sum('Opex', f) };\n    t[f].gp = t[f].rev - t[f].cogs;\n    t[f].ebitda = t[f].gp - t[f].opex;\n  }\n  const row = (line, k, profitLike) => {\n    const variance = t.actual[k] - t.budget[k];\n    const pct = t.budget[k] === 0 ? 0 : variance / Math.abs(t.budget[k]);\n    return {\n      month: lines[0].month, line, budget: t.budget[k], actual: t.actual[k], variance,\n      variance_pct: Math.round(pct * 10000) / 10000,\n      direction: direction(profitLike ? REVENUE : 'Cost', variance),\n    };\n  };\n  return [\n    row('Revenue', 'rev', true), row('COGS', 'cogs', false), row('Gross Profit', 'gp', true),\n    row('Opex', 'opex', false), row('EBITDA', 'ebitda', true),\n  ];\n}\n\n// Totals in the report must tie back to the raw rows.\nfunction reconcile(lines, budget, actuals, month) {\n  const raw = (rows, cat) => rows.filter(r => r.month === month && r.category === cat).reduce((s, r) => s + num(r.amount), 0);\n  const checks = [];\n  for (const cat of ['Revenue', 'COGS', 'Opex']) {\n    const lb = lines.filter(l => l.category === cat).reduce((s, l) => s + l.budget, 0);\n    const la = lines.filter(l => l.category === cat).reduce((s, l) => s + l.actual, 0);\n    checks.push({ check: `${cat} budget ties to source`, ok: Math.abs(lb - raw(budget, cat)) < 0.5 });\n    checks.push({ check: `${cat} actual ties to source`, ok: Math.abs(la - raw(actuals, cat)) < 0.5 });\n  }\n  return { ok: checks.every(c => c.ok), checks };\n}\n\nconst gbp = n => (n < 0 ? '-£' : '£') + Math.abs(Math.round(n)).toLocaleString('en-GB');\nconst pctFmt = p => (p >= 0 ? '+' : '') + (p * 100).toFixed(1) + '%';\n\n// Prompt for the commentary. The model may only use drivers in the notes.\nfunction buildPrompt(material, summary, notes, month, company) {\n  const ebitda = summary.find(s => s.line === 'EBITDA');\n  const varLines = material\n    .sort((x, y) => Math.abs(y.variance) - Math.abs(x.variance))\n    .map(l => `- ${l.department} | ${l.account} (${l.gl_code}) | budget ${gbp(l.budget)} | actual ${gbp(l.actual)} | variance ${gbp(l.variance)} (${pctFmt(l.variance_pct)}) ${l.direction}`)\n    .join('\\n');\n  const monthNotes = notes.filter(n => n.month === month);\n  const noteLines = monthNotes.length ? monthNotes.map(n => `- ${n.department}: ${n.note}`).join('\\n') : '- (no notes this month)';\n  return `You are an FP&A analyst writing the monthly variance commentary for ${company}, month ${month}.\n\nEBITDA: budget ${gbp(ebitda.budget)}, actual ${gbp(ebitda.actual)}, variance ${gbp(ebitda.variance)} (${pctFmt(ebitda.variance_pct)}).\n\nMaterial variances (F = favourable, U = unfavourable):\n${varLines || '- none'}\n\nDepartment notes for this month:\n${noteLines}\n\nRules:\n1. Write a 2-sentence headline on EBITDA, then one bullet per material variance, largest first.\n2. Explain a variance ONLY with a driver stated in the department notes. Never guess a reason.\n3. If no note explains a variance, write exactly: \"Driver to be confirmed with <department>.\"\n4. Use the £ figures given. Do not recalculate or invent numbers.\n5. Plain text, under 220 words.`;\n}\n\nfunction buildEmailHtml(summary, material, commentary, month, company, recon) {\n  const th = s => `<th style=\"text-align:left;padding:4px 8px;border-bottom:1px solid #999\">${s}</th>`;\n  const td = (s, right) => `<td style=\"padding:4px 8px;${right ? 'text-align:right' : ''}\">${s}</td>`;\n  const color = d => (d === 'U' ? '#b00020' : d === 'F' ? '#1b7f3b' : '#444');\n  const sumRows = summary.map(s => `<tr>${td(s.line)}${td(gbp(s.budget), 1)}${td(gbp(s.actual), 1)}${td(`<span style=\"color:${color(s.direction)}\">${gbp(s.variance)} (${pctFmt(s.variance_pct)}) ${s.direction}</span>`, 1)}</tr>`).join('');\n  const matRows = material.map(l => `<tr>${td(l.department)}${td(l.account)}${td(gbp(l.budget), 1)}${td(gbp(l.actual), 1)}${td(`<span style=\"color:${color(l.direction)}\">${gbp(l.variance)} (${pctFmt(l.variance_pct)}) ${l.direction}</span>`, 1)}</tr>`).join('');\n  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');\n  return `<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222\">\n<h2 style=\"margin:0 0 4px\">${esc(company)}: budget vs actual, ${month}</h2>\n<p style=\"margin:0 0 12px;color:#666\">Automated variance report. Reconciliation checks: ${recon.ok ? 'all passed' : 'FAILED, review before use'}.</p>\n<h3>Commentary</h3><p style=\"white-space:pre-wrap\">${esc(commentary)}</p>\n<h3>P&amp;L summary</h3><table style=\"border-collapse:collapse\">${'<tr>' + th('Line') + th('Budget') + th('Actual') + th('Variance') + '</tr>'}${sumRows}</table>\n<h3>Material variances (${material.length})</h3><table style=\"border-collapse:collapse\">${'<tr>' + th('Department') + th('Account') + th('Budget') + th('Actual') + th('Variance') + '</tr>'}${matRows || '<tr><td>None</td></tr>'}</table>\n</div>`;\n}\n\n// ---- node logic ----\nconst month = $('Set Report Month').first().json.report_month;\nconst rows = n => $(n).all().map(i => i.json);\nconst budget = rows('Read Budget'), actuals = rows('Read Actuals'), notes = rows('Read Notes');\nconst cfg = readConfig(rows('Read Config'));\nconst lines = computeVariances(matchRows(budget, actuals, month), cfg);   // stops if data is missing\nconst recon = reconcile(lines, budget, actuals, month);\nif (!recon.ok) throw new Error('Reconciliation failed: ' + JSON.stringify(recon.checks.filter(c => !c.ok)));\nconst summary = buildSummary(lines);\nconst material = lines.filter(l => l.material === 'Y');\nconst prompt = buildPrompt(material.slice(), summary, notes, month, cfg.company);\nreturn [{ json: { month, company: cfg.company, lines, summary, material, recon, prompt } }];"
+      },
+      "name": "Calculate Variances",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}"
+      },
+      "name": "Draft Commentary",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1760,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-sonnet-4-5-20250929",
+          "cachedResultName": "Claude Sonnet"
+        },
+        "options": {
+          "temperature": 0.2,
+          "maxTokensToSample": 800
+        }
+      },
+      "name": "Claude Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        1540,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ---- shared logic (src/variance.js) ----\n// Core variance logic. Pure functions: no n8n or Google APIs here.\n// The same code is embedded in the n8n Code nodes by scripts/build_workflow.js,\n// and tested directly by tests/variance.test.js.\n\nconst REVENUE = 'Revenue';\n\nfunction num(v) {\n  const n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[£,\\s]/g, ''));\n  return Number.isFinite(n) ? n : NaN;\n}\n\nfunction key(r) {\n  return `${r.month}|${r.department}|${r.gl_code}`;\n}\n\n// Pair every budget line with its actual for one month. Throws if data is missing.\nfunction matchRows(budget, actuals, month) {\n  const b = budget.filter(r => r.month === month);\n  const a = actuals.filter(r => r.month === month);\n  if (b.length === 0) throw new Error(`No budget rows for ${month}`);\n  if (a.length === 0) throw new Error(`No actual rows for ${month}`);\n  const actualByKey = new Map(a.map(r => [key(r), r]));\n  const missing = [];\n  const lines = b.map(r => {\n    const act = actualByKey.get(key(r));\n    if (!act) missing.push(`${r.department} ${r.gl_code} ${r.account}`);\n    return {\n      month, department: r.department, gl_code: Number(r.gl_code), account: r.account,\n      category: r.category, budget: num(r.amount), actual: act ? num(act.amount) : NaN,\n    };\n  });\n  if (missing.length) throw new Error(`Missing actuals for ${month}: ${missing.join('; ')}`);\n  if (a.length !== b.length) throw new Error(`Row count mismatch for ${month}: budget ${b.length}, actuals ${a.length}`);\n  return lines;\n}\n\nfunction readConfig(rows) {\n  const c = Object.fromEntries(rows.map(r => [r.key, r.value]));\n  return {\n    pct: num(c.pct_threshold ?? 0.05),\n    abs: num(c.abs_threshold ?? 10000),\n    floor: num(c.floor ?? 2000),\n    company: c.company || 'Company',\n  };\n}\n\n// Favourable if revenue is above plan or a cost is below plan.\nfunction direction(category, variance) {\n  if (variance === 0) return '-';\n  const good = category === REVENUE ? variance > 0 : variance < 0;\n  return good ? 'F' : 'U';\n}\n\nfunction isMaterial(variance, pct, cfg) {\n  const v = Math.abs(variance);\n  return v >= cfg.abs || (Math.abs(pct) >= cfg.pct && v >= cfg.floor);\n}\n\nfunction computeVariances(lines, cfg) {\n  return lines.map(l => {\n    const variance = l.actual - l.budget;\n    const pct = l.budget === 0 ? 0 : variance / Math.abs(l.budget);\n    return {\n      ...l,\n      variance,\n      variance_pct: Math.round(pct * 10000) / 10000,\n      direction: direction(l.category, variance),\n      material: isMaterial(variance, pct, cfg) ? 'Y' : 'N',\n    };\n  });\n}\n\n// Roll lines up to Revenue, COGS, Gross Profit, Opex, EBITDA.\nfunction buildSummary(lines) {\n  const sum = (cat, field) => lines.filter(l => l.category === cat).reduce((s, l) => s + l[field], 0);\n  const t = {};\n  for (const f of ['budget', 'actual']) {\n    t[f] = { rev: sum('Revenue', f), cogs: sum('COGS', f), opex: sum('Opex', f) };\n    t[f].gp = t[f].rev - t[f].cogs;\n    t[f].ebitda = t[f].gp - t[f].opex;\n  }\n  const row = (line, k, profitLike) => {\n    const variance = t.actual[k] - t.budget[k];\n    const pct = t.budget[k] === 0 ? 0 : variance / Math.abs(t.budget[k]);\n    return {\n      month: lines[0].month, line, budget: t.budget[k], actual: t.actual[k], variance,\n      variance_pct: Math.round(pct * 10000) / 10000,\n      direction: direction(profitLike ? REVENUE : 'Cost', variance),\n    };\n  };\n  return [\n    row('Revenue', 'rev', true), row('COGS', 'cogs', false), row('Gross Profit', 'gp', true),\n    row('Opex', 'opex', false), row('EBITDA', 'ebitda', true),\n  ];\n}\n\n// Totals in the report must tie back to the raw rows.\nfunction reconcile(lines, budget, actuals, month) {\n  const raw = (rows, cat) => rows.filter(r => r.month === month && r.category === cat).reduce((s, r) => s + num(r.amount), 0);\n  const checks = [];\n  for (const cat of ['Revenue', 'COGS', 'Opex']) {\n    const lb = lines.filter(l => l.category === cat).reduce((s, l) => s + l.budget, 0);\n    const la = lines.filter(l => l.category === cat).reduce((s, l) => s + l.actual, 0);\n    checks.push({ check: `${cat} budget ties to source`, ok: Math.abs(lb - raw(budget, cat)) < 0.5 });\n    checks.push({ check: `${cat} actual ties to source`, ok: Math.abs(la - raw(actuals, cat)) < 0.5 });\n  }\n  return { ok: checks.every(c => c.ok), checks };\n}\n\nconst gbp = n => (n < 0 ? '-£' : '£') + Math.abs(Math.round(n)).toLocaleString('en-GB');\nconst pctFmt = p => (p >= 0 ? '+' : '') + (p * 100).toFixed(1) + '%';\n\n// Prompt for the commentary. The model may only use drivers in the notes.\nfunction buildPrompt(material, summary, notes, month, company) {\n  const ebitda = summary.find(s => s.line === 'EBITDA');\n  const varLines = material\n    .sort((x, y) => Math.abs(y.variance) - Math.abs(x.variance))\n    .map(l => `- ${l.department} | ${l.account} (${l.gl_code}) | budget ${gbp(l.budget)} | actual ${gbp(l.actual)} | variance ${gbp(l.variance)} (${pctFmt(l.variance_pct)}) ${l.direction}`)\n    .join('\\n');\n  const monthNotes = notes.filter(n => n.month === month);\n  const noteLines = monthNotes.length ? monthNotes.map(n => `- ${n.department}: ${n.note}`).join('\\n') : '- (no notes this month)';\n  return `You are an FP&A analyst writing the monthly variance commentary for ${company}, month ${month}.\n\nEBITDA: budget ${gbp(ebitda.budget)}, actual ${gbp(ebitda.actual)}, variance ${gbp(ebitda.variance)} (${pctFmt(ebitda.variance_pct)}).\n\nMaterial variances (F = favourable, U = unfavourable):\n${varLines || '- none'}\n\nDepartment notes for this month:\n${noteLines}\n\nRules:\n1. Write a 2-sentence headline on EBITDA, then one bullet per material variance, largest first.\n2. Explain a variance ONLY with a driver stated in the department notes. Never guess a reason.\n3. If no note explains a variance, write exactly: \"Driver to be confirmed with <department>.\"\n4. Use the £ figures given. Do not recalculate or invent numbers.\n5. Plain text, under 220 words.`;\n}\n\nfunction buildEmailHtml(summary, material, commentary, month, company, recon) {\n  const th = s => `<th style=\"text-align:left;padding:4px 8px;border-bottom:1px solid #999\">${s}</th>`;\n  const td = (s, right) => `<td style=\"padding:4px 8px;${right ? 'text-align:right' : ''}\">${s}</td>`;\n  const color = d => (d === 'U' ? '#b00020' : d === 'F' ? '#1b7f3b' : '#444');\n  const sumRows = summary.map(s => `<tr>${td(s.line)}${td(gbp(s.budget), 1)}${td(gbp(s.actual), 1)}${td(`<span style=\"color:${color(s.direction)}\">${gbp(s.variance)} (${pctFmt(s.variance_pct)}) ${s.direction}</span>`, 1)}</tr>`).join('');\n  const matRows = material.map(l => `<tr>${td(l.department)}${td(l.account)}${td(gbp(l.budget), 1)}${td(gbp(l.actual), 1)}${td(`<span style=\"color:${color(l.direction)}\">${gbp(l.variance)} (${pctFmt(l.variance_pct)}) ${l.direction}</span>`, 1)}</tr>`).join('');\n  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');\n  return `<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222\">\n<h2 style=\"margin:0 0 4px\">${esc(company)}: budget vs actual, ${month}</h2>\n<p style=\"margin:0 0 12px;color:#666\">Automated variance report. Reconciliation checks: ${recon.ok ? 'all passed' : 'FAILED, review before use'}.</p>\n<h3>Commentary</h3><p style=\"white-space:pre-wrap\">${esc(commentary)}</p>\n<h3>P&amp;L summary</h3><table style=\"border-collapse:collapse\">${'<tr>' + th('Line') + th('Budget') + th('Actual') + th('Variance') + '</tr>'}${sumRows}</table>\n<h3>Material variances (${material.length})</h3><table style=\"border-collapse:collapse\">${'<tr>' + th('Department') + th('Account') + th('Budget') + th('Actual') + th('Variance') + '</tr>'}${matRows || '<tr><td>None</td></tr>'}</table>\n</div>`;\n}\n\n// ---- node logic ----\nconst d = $('Calculate Variances').first().json;\nconst commentary = $json.text || '';\nconst html = buildEmailHtml(d.summary, d.material, commentary, d.month, d.company, d.recon);\nreturn [{ json: { subject: d.company + ': budget vs actual variance report, ' + d.month, html, commentary } }];"
+      },
+      "name": "Build Report Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Set Report Month').first().json.report_to }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.html }}",
+        "options": {}
+      },
+      "name": "Send Report",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ---- shared logic (src/variance.js) ----\n// Core variance logic. Pure functions: no n8n or Google APIs here.\n// The same code is embedded in the n8n Code nodes by scripts/build_workflow.js,\n// and tested directly by tests/variance.test.js.\n\nconst REVENUE = 'Revenue';\n\nfunction num(v) {\n  const n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[£,\\s]/g, ''));\n  return Number.isFinite(n) ? n : NaN;\n}\n\nfunction key(r) {\n  return `${r.month}|${r.department}|${r.gl_code}`;\n}\n\n// Pair every budget line with its actual for one month. Throws if data is missing.\nfunction matchRows(budget, actuals, month) {\n  const b = budget.filter(r => r.month === month);\n  const a = actuals.filter(r => r.month === month);\n  if (b.length === 0) throw new Error(`No budget rows for ${month}`);\n  if (a.length === 0) throw new Error(`No actual rows for ${month}`);\n  const actualByKey = new Map(a.map(r => [key(r), r]));\n  const missing = [];\n  const lines = b.map(r => {\n    const act = actualByKey.get(key(r));\n    if (!act) missing.push(`${r.department} ${r.gl_code} ${r.account}`);\n    return {\n      month, department: r.department, gl_code: Number(r.gl_code), account: r.account,\n      category: r.category, budget: num(r.amount), actual: act ? num(act.amount) : NaN,\n    };\n  });\n  if (missing.length) throw new Error(`Missing actuals for ${month}: ${missing.join('; ')}`);\n  if (a.length !== b.length) throw new Error(`Row count mismatch for ${month}: budget ${b.length}, actuals ${a.length}`);\n  return lines;\n}\n\nfunction readConfig(rows) {\n  const c = Object.fromEntries(rows.map(r => [r.key, r.value]));\n  return {\n    pct: num(c.pct_threshold ?? 0.05),\n    abs: num(c.abs_threshold ?? 10000),\n    floor: num(c.floor ?? 2000),\n    company: c.company || 'Company',\n  };\n}\n\n// Favourable if revenue is above plan or a cost is below plan.\nfunction direction(category, variance) {\n  if (variance === 0) return '-';\n  const good = category === REVENUE ? variance > 0 : variance < 0;\n  return good ? 'F' : 'U';\n}\n\nfunction isMaterial(variance, pct, cfg) {\n  const v = Math.abs(variance);\n  return v >= cfg.abs || (Math.abs(pct) >= cfg.pct && v >= cfg.floor);\n}\n\nfunction computeVariances(lines, cfg) {\n  return lines.map(l => {\n    const variance = l.actual - l.budget;\n    const pct = l.budget === 0 ? 0 : variance / Math.abs(l.budget);\n    return {\n      ...l,\n      variance,\n      variance_pct: Math.round(pct * 10000) / 10000,\n      direction: direction(l.category, variance),\n      material: isMaterial(variance, pct, cfg) ? 'Y' : 'N',\n    };\n  });\n}\n\n// Roll lines up to Revenue, COGS, Gross Profit, Opex, EBITDA.\nfunction buildSummary(lines) {\n  const sum = (cat, field) => lines.filter(l => l.category === cat).reduce((s, l) => s + l[field], 0);\n  const t = {};\n  for (const f of ['budget', 'actual']) {\n    t[f] = { rev: sum('Revenue', f), cogs: sum('COGS', f), opex: sum('Opex', f) };\n    t[f].gp = t[f].rev - t[f].cogs;\n    t[f].ebitda = t[f].gp - t[f].opex;\n  }\n  const row = (line, k, profitLike) => {\n    const variance = t.actual[k] - t.budget[k];\n    const pct = t.budget[k] === 0 ? 0 : variance / Math.abs(t.budget[k]);\n    return {\n      month: lines[0].month, line, budget: t.budget[k], actual: t.actual[k], variance,\n      variance_pct: Math.round(pct * 10000) / 10000,\n      direction: direction(profitLike ? REVENUE : 'Cost', variance),\n    };\n  };\n  return [\n    row('Revenue', 'rev', true), row('COGS', 'cogs', false), row('Gross Profit', 'gp', true),\n    row('Opex', 'opex', false), row('EBITDA', 'ebitda', true),\n  ];\n}\n\n// Totals in the report must tie back to the raw rows.\nfunction reconcile(lines, budget, actuals, month) {\n  const raw = (rows, cat) => rows.filter(r => r.month === month && r.category === cat).reduce((s, r) => s + num(r.amount), 0);\n  const checks = [];\n  for (const cat of ['Revenue', 'COGS', 'Opex']) {\n    const lb = lines.filter(l => l.category === cat).reduce((s, l) => s + l.budget, 0);\n    const la = lines.filter(l => l.category === cat).reduce((s, l) => s + l.actual, 0);\n    checks.push({ check: `${cat} budget ties to source`, ok: Math.abs(lb - raw(budget, cat)) < 0.5 });\n    checks.push({ check: `${cat} actual ties to source`, ok: Math.abs(la - raw(actuals, cat)) < 0.5 });\n  }\n  return { ok: checks.every(c => c.ok), checks };\n}\n\nconst gbp = n => (n < 0 ? '-£' : '£') + Math.abs(Math.round(n)).toLocaleString('en-GB');\nconst pctFmt = p => (p >= 0 ? '+' : '') + (p * 100).toFixed(1) + '%';\n\n// Prompt for the commentary. The model may only use drivers in the notes.\nfunction buildPrompt(material, summary, notes, month, company) {\n  const ebitda = summary.find(s => s.line === 'EBITDA');\n  const varLines = material\n    .sort((x, y) => Math.abs(y.variance) - Math.abs(x.variance))\n    .map(l => `- ${l.department} | ${l.account} (${l.gl_code}) | budget ${gbp(l.budget)} | actual ${gbp(l.actual)} | variance ${gbp(l.variance)} (${pctFmt(l.variance_pct)}) ${l.direction}`)\n    .join('\\n');\n  const monthNotes = notes.filter(n => n.month === month);\n  const noteLines = monthNotes.length ? monthNotes.map(n => `- ${n.department}: ${n.note}`).join('\\n') : '- (no notes this month)';\n  return `You are an FP&A analyst writing the monthly variance commentary for ${company}, month ${month}.\n\nEBITDA: budget ${gbp(ebitda.budget)}, actual ${gbp(ebitda.actual)}, variance ${gbp(ebitda.variance)} (${pctFmt(ebitda.variance_pct)}).\n\nMaterial variances (F = favourable, U = unfavourable):\n${varLines || '- none'}\n\nDepartment notes for this month:\n${noteLines}\n\nRules:\n1. Write a 2-sentence headline on EBITDA, then one bullet per material variance, largest first.\n2. Explain a variance ONLY with a driver stated in the department notes. Never guess a reason.\n3. If no note explains a variance, write exactly: \"Driver to be confirmed with <department>.\"\n4. Use the £ figures given. Do not recalculate or invent numbers.\n5. Plain text, under 220 words.`;\n}\n\nfunction buildEmailHtml(summary, material, commentary, month, company, recon) {\n  const th = s => `<th style=\"text-align:left;padding:4px 8px;border-bottom:1px solid #999\">${s}</th>`;\n  const td = (s, right) => `<td style=\"padding:4px 8px;${right ? 'text-align:right' : ''}\">${s}</td>`;\n  const color = d => (d === 'U' ? '#b00020' : d === 'F' ? '#1b7f3b' : '#444');\n  const sumRows = summary.map(s => `<tr>${td(s.line)}${td(gbp(s.budget), 1)}${td(gbp(s.actual), 1)}${td(`<span style=\"color:${color(s.direction)}\">${gbp(s.variance)} (${pctFmt(s.variance_pct)}) ${s.direction}</span>`, 1)}</tr>`).join('');\n  const matRows = material.map(l => `<tr>${td(l.department)}${td(l.account)}${td(gbp(l.budget), 1)}${td(gbp(l.actual), 1)}${td(`<span style=\"color:${color(l.direction)}\">${gbp(l.variance)} (${pctFmt(l.variance_pct)}) ${l.direction}</span>`, 1)}</tr>`).join('');\n  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');\n  return `<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222\">\n<h2 style=\"margin:0 0 4px\">${esc(company)}: budget vs actual, ${month}</h2>\n<p style=\"margin:0 0 12px;color:#666\">Automated variance report. Reconciliation checks: ${recon.ok ? 'all passed' : 'FAILED, review before use'}.</p>\n<h3>Commentary</h3><p style=\"white-space:pre-wrap\">${esc(commentary)}</p>\n<h3>P&amp;L summary</h3><table style=\"border-collapse:collapse\">${'<tr>' + th('Line') + th('Budget') + th('Actual') + th('Variance') + '</tr>'}${sumRows}</table>\n<h3>Material variances (${material.length})</h3><table style=\"border-collapse:collapse\">${'<tr>' + th('Department') + th('Account') + th('Budget') + th('Actual') + th('Variance') + '</tr>'}${matRows || '<tr><td>None</td></tr>'}</table>\n</div>`;\n}\n\n// ---- node logic ----\nconst d = $('Calculate Variances').first().json;\nreturn d.lines.map(l => ({ json: { month: l.month, department: l.department, gl_code: l.gl_code, account: l.account,\n  category: l.category, budget: l.budget, actual: l.actual, variance: l.variance, variance_pct: l.variance_pct,\n  direction: l.direction, material: l.material } }));"
+      },
+      "name": "Prepare Output Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Variance_Output",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "name": "Write Variance Output",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2640,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ---- shared logic (src/variance.js) ----\n// Core variance logic. Pure functions: no n8n or Google APIs here.\n// The same code is embedded in the n8n Code nodes by scripts/build_workflow.js,\n// and tested directly by tests/variance.test.js.\n\nconst REVENUE = 'Revenue';\n\nfunction num(v) {\n  const n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[£,\\s]/g, ''));\n  return Number.isFinite(n) ? n : NaN;\n}\n\nfunction key(r) {\n  return `${r.month}|${r.department}|${r.gl_code}`;\n}\n\n// Pair every budget line with its actual for one month. Throws if data is missing.\nfunction matchRows(budget, actuals, month) {\n  const b = budget.filter(r => r.month === month);\n  const a = actuals.filter(r => r.month === month);\n  if (b.length === 0) throw new Error(`No budget rows for ${month}`);\n  if (a.length === 0) throw new Error(`No actual rows for ${month}`);\n  const actualByKey = new Map(a.map(r => [key(r), r]));\n  const missing = [];\n  const lines = b.map(r => {\n    const act = actualByKey.get(key(r));\n    if (!act) missing.push(`${r.department} ${r.gl_code} ${r.account}`);\n    return {\n      month, department: r.department, gl_code: Number(r.gl_code), account: r.account,\n      category: r.category, budget: num(r.amount), actual: act ? num(act.amount) : NaN,\n    };\n  });\n  if (missing.length) throw new Error(`Missing actuals for ${month}: ${missing.join('; ')}`);\n  if (a.length !== b.length) throw new Error(`Row count mismatch for ${month}: budget ${b.length}, actuals ${a.length}`);\n  return lines;\n}\n\nfunction readConfig(rows) {\n  const c = Object.fromEntries(rows.map(r => [r.key, r.value]));\n  return {\n    pct: num(c.pct_threshold ?? 0.05),\n    abs: num(c.abs_threshold ?? 10000),\n    floor: num(c.floor ?? 2000),\n    company: c.company || 'Company',\n  };\n}\n\n// Favourable if revenue is above plan or a cost is below plan.\nfunction direction(category, variance) {\n  if (variance === 0) return '-';\n  const good = category === REVENUE ? variance > 0 : variance < 0;\n  return good ? 'F' : 'U';\n}\n\nfunction isMaterial(variance, pct, cfg) {\n  const v = Math.abs(variance);\n  return v >= cfg.abs || (Math.abs(pct) >= cfg.pct && v >= cfg.floor);\n}\n\nfunction computeVariances(lines, cfg) {\n  return lines.map(l => {\n    const variance = l.actual - l.budget;\n    const pct = l.budget === 0 ? 0 : variance / Math.abs(l.budget);\n    return {\n      ...l,\n      variance,\n      variance_pct: Math.round(pct * 10000) / 10000,\n      direction: direction(l.category, variance),\n      material: isMaterial(variance, pct, cfg) ? 'Y' : 'N',\n    };\n  });\n}\n\n// Roll lines up to Revenue, COGS, Gross Profit, Opex, EBITDA.\nfunction buildSummary(lines) {\n  const sum = (cat, field) => lines.filter(l => l.category === cat).reduce((s, l) => s + l[field], 0);\n  const t = {};\n  for (const f of ['budget', 'actual']) {\n    t[f] = { rev: sum('Revenue', f), cogs: sum('COGS', f), opex: sum('Opex', f) };\n    t[f].gp = t[f].rev - t[f].cogs;\n    t[f].ebitda = t[f].gp - t[f].opex;\n  }\n  const row = (line, k, profitLike) => {\n    const variance = t.actual[k] - t.budget[k];\n    const pct = t.budget[k] === 0 ? 0 : variance / Math.abs(t.budget[k]);\n    return {\n      month: lines[0].month, line, budget: t.budget[k], actual: t.actual[k], variance,\n      variance_pct: Math.round(pct * 10000) / 10000,\n      direction: direction(profitLike ? REVENUE : 'Cost', variance),\n    };\n  };\n  return [\n    row('Revenue', 'rev', true), row('COGS', 'cogs', false), row('Gross Profit', 'gp', true),\n    row('Opex', 'opex', false), row('EBITDA', 'ebitda', true),\n  ];\n}\n\n// Totals in the report must tie back to the raw rows.\nfunction reconcile(lines, budget, actuals, month) {\n  const raw = (rows, cat) => rows.filter(r => r.month === month && r.category === cat).reduce((s, r) => s + num(r.amount), 0);\n  const checks = [];\n  for (const cat of ['Revenue', 'COGS', 'Opex']) {\n    const lb = lines.filter(l => l.category === cat).reduce((s, l) => s + l.budget, 0);\n    const la = lines.filter(l => l.category === cat).reduce((s, l) => s + l.actual, 0);\n    checks.push({ check: `${cat} budget ties to source`, ok: Math.abs(lb - raw(budget, cat)) < 0.5 });\n    checks.push({ check: `${cat} actual ties to source`, ok: Math.abs(la - raw(actuals, cat)) < 0.5 });\n  }\n  return { ok: checks.every(c => c.ok), checks };\n}\n\nconst gbp = n => (n < 0 ? '-£' : '£') + Math.abs(Math.round(n)).toLocaleString('en-GB');\nconst pctFmt = p => (p >= 0 ? '+' : '') + (p * 100).toFixed(1) + '%';\n\n// Prompt for the commentary. The model may only use drivers in the notes.\nfunction buildPrompt(material, summary, notes, month, company) {\n  const ebitda = summary.find(s => s.line === 'EBITDA');\n  const varLines = material\n    .sort((x, y) => Math.abs(y.variance) - Math.abs(x.variance))\n    .map(l => `- ${l.department} | ${l.account} (${l.gl_code}) | budget ${gbp(l.budget)} | actual ${gbp(l.actual)} | variance ${gbp(l.variance)} (${pctFmt(l.variance_pct)}) ${l.direction}`)\n    .join('\\n');\n  const monthNotes = notes.filter(n => n.month === month);\n  const noteLines = monthNotes.length ? monthNotes.map(n => `- ${n.department}: ${n.note}`).join('\\n') : '- (no notes this month)';\n  return `You are an FP&A analyst writing the monthly variance commentary for ${company}, month ${month}.\n\nEBITDA: budget ${gbp(ebitda.budget)}, actual ${gbp(ebitda.actual)}, variance ${gbp(ebitda.variance)} (${pctFmt(ebitda.variance_pct)}).\n\nMaterial variances (F = favourable, U = unfavourable):\n${varLines || '- none'}\n\nDepartment notes for this month:\n${noteLines}\n\nRules:\n1. Write a 2-sentence headline on EBITDA, then one bullet per material variance, largest first.\n2. Explain a variance ONLY with a driver stated in the department notes. Never guess a reason.\n3. If no note explains a variance, write exactly: \"Driver to be confirmed with <department>.\"\n4. Use the £ figures given. Do not recalculate or invent numbers.\n5. Plain text, under 220 words.`;\n}\n\nfunction buildEmailHtml(summary, material, commentary, month, company, recon) {\n  const th = s => `<th style=\"text-align:left;padding:4px 8px;border-bottom:1px solid #999\">${s}</th>`;\n  const td = (s, right) => `<td style=\"padding:4px 8px;${right ? 'text-align:right' : ''}\">${s}</td>`;\n  const color = d => (d === 'U' ? '#b00020' : d === 'F' ? '#1b7f3b' : '#444');\n  const sumRows = summary.map(s => `<tr>${td(s.line)}${td(gbp(s.budget), 1)}${td(gbp(s.actual), 1)}${td(`<span style=\"color:${color(s.direction)}\">${gbp(s.variance)} (${pctFmt(s.variance_pct)}) ${s.direction}</span>`, 1)}</tr>`).join('');\n  const matRows = material.map(l => `<tr>${td(l.department)}${td(l.account)}${td(gbp(l.budget), 1)}${td(gbp(l.actual), 1)}${td(`<span style=\"color:${color(l.direction)}\">${gbp(l.variance)} (${pctFmt(l.variance_pct)}) ${l.direction}</span>`, 1)}</tr>`).join('');\n  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');\n  return `<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222\">\n<h2 style=\"margin:0 0 4px\">${esc(company)}: budget vs actual, ${month}</h2>\n<p style=\"margin:0 0 12px;color:#666\">Automated variance report. Reconciliation checks: ${recon.ok ? 'all passed' : 'FAILED, review before use'}.</p>\n<h3>Commentary</h3><p style=\"white-space:pre-wrap\">${esc(commentary)}</p>\n<h3>P&amp;L summary</h3><table style=\"border-collapse:collapse\">${'<tr>' + th('Line') + th('Budget') + th('Actual') + th('Variance') + '</tr>'}${sumRows}</table>\n<h3>Material variances (${material.length})</h3><table style=\"border-collapse:collapse\">${'<tr>' + th('Department') + th('Account') + th('Budget') + th('Actual') + th('Variance') + '</tr>'}${matRows || '<tr><td>None</td></tr>'}</table>\n</div>`;\n}\n\n// ---- node logic ----\nconst d = $('Calculate Variances').first().json;\nreturn d.summary.map(s => ({ json: s }));"
+      },
+      "name": "Prepare Summary Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Summary",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "name": "Write Summary",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3080,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ---- shared logic (src/variance.js) ----\n// Core variance logic. Pure functions: no n8n or Google APIs here.\n// The same code is embedded in the n8n Code nodes by scripts/build_workflow.js,\n// and tested directly by tests/variance.test.js.\n\nconst REVENUE = 'Revenue';\n\nfunction num(v) {\n  const n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[£,\\s]/g, ''));\n  return Number.isFinite(n) ? n : NaN;\n}\n\nfunction key(r) {\n  return `${r.month}|${r.department}|${r.gl_code}`;\n}\n\n// Pair every budget line with its actual for one month. Throws if data is missing.\nfunction matchRows(budget, actuals, month) {\n  const b = budget.filter(r => r.month === month);\n  const a = actuals.filter(r => r.month === month);\n  if (b.length === 0) throw new Error(`No budget rows for ${month}`);\n  if (a.length === 0) throw new Error(`No actual rows for ${month}`);\n  const actualByKey = new Map(a.map(r => [key(r), r]));\n  const missing = [];\n  const lines = b.map(r => {\n    const act = actualByKey.get(key(r));\n    if (!act) missing.push(`${r.department} ${r.gl_code} ${r.account}`);\n    return {\n      month, department: r.department, gl_code: Number(r.gl_code), account: r.account,\n      category: r.category, budget: num(r.amount), actual: act ? num(act.amount) : NaN,\n    };\n  });\n  if (missing.length) throw new Error(`Missing actuals for ${month}: ${missing.join('; ')}`);\n  if (a.length !== b.length) throw new Error(`Row count mismatch for ${month}: budget ${b.length}, actuals ${a.length}`);\n  return lines;\n}\n\nfunction readConfig(rows) {\n  const c = Object.fromEntries(rows.map(r => [r.key, r.value]));\n  return {\n    pct: num(c.pct_threshold ?? 0.05),\n    abs: num(c.abs_threshold ?? 10000),\n    floor: num(c.floor ?? 2000),\n    company: c.company || 'Company',\n  };\n}\n\n// Favourable if revenue is above plan or a cost is below plan.\nfunction direction(category, variance) {\n  if (variance === 0) return '-';\n  const good = category === REVENUE ? variance > 0 : variance < 0;\n  return good ? 'F' : 'U';\n}\n\nfunction isMaterial(variance, pct, cfg) {\n  const v = Math.abs(variance);\n  return v >= cfg.abs || (Math.abs(pct) >= cfg.pct && v >= cfg.floor);\n}\n\nfunction computeVariances(lines, cfg) {\n  return lines.map(l => {\n    const variance = l.actual - l.budget;\n    const pct = l.budget === 0 ? 0 : variance / Math.abs(l.budget);\n    return {\n      ...l,\n      variance,\n      variance_pct: Math.round(pct * 10000) / 10000,\n      direction: direction(l.category, variance),\n      material: isMaterial(variance, pct, cfg) ? 'Y' : 'N',\n    };\n  });\n}\n\n// Roll lines up to Revenue, COGS, Gross Profit, Opex, EBITDA.\nfunction buildSummary(lines) {\n  const sum = (cat, field) => lines.filter(l => l.category === cat).reduce((s, l) => s + l[field], 0);\n  const t = {};\n  for (const f of ['budget', 'actual']) {\n    t[f] = { rev: sum('Revenue', f), cogs: sum('COGS', f), opex: sum('Opex', f) };\n    t[f].gp = t[f].rev - t[f].cogs;\n    t[f].ebitda = t[f].gp - t[f].opex;\n  }\n  const row = (line, k, profitLike) => {\n    const variance = t.actual[k] - t.budget[k];\n    const pct = t.budget[k] === 0 ? 0 : variance / Math.abs(t.budget[k]);\n    return {\n      month: lines[0].month, line, budget: t.budget[k], actual: t.actual[k], variance,\n      variance_pct: Math.round(pct * 10000) / 10000,\n      direction: direction(profitLike ? REVENUE : 'Cost', variance),\n    };\n  };\n  return [\n    row('Revenue', 'rev', true), row('COGS', 'cogs', false), row('Gross Profit', 'gp', true),\n    row('Opex', 'opex', false), row('EBITDA', 'ebitda', true),\n  ];\n}\n\n// Totals in the report must tie back to the raw rows.\nfunction reconcile(lines, budget, actuals, month) {\n  const raw = (rows, cat) => rows.filter(r => r.month === month && r.category === cat).reduce((s, r) => s + num(r.amount), 0);\n  const checks = [];\n  for (const cat of ['Revenue', 'COGS', 'Opex']) {\n    const lb = lines.filter(l => l.category === cat).reduce((s, l) => s + l.budget, 0);\n    const la = lines.filter(l => l.category === cat).reduce((s, l) => s + l.actual, 0);\n    checks.push({ check: `${cat} budget ties to source`, ok: Math.abs(lb - raw(budget, cat)) < 0.5 });\n    checks.push({ check: `${cat} actual ties to source`, ok: Math.abs(la - raw(actuals, cat)) < 0.5 });\n  }\n  return { ok: checks.every(c => c.ok), checks };\n}\n\nconst gbp = n => (n < 0 ? '-£' : '£') + Math.abs(Math.round(n)).toLocaleString('en-GB');\nconst pctFmt = p => (p >= 0 ? '+' : '') + (p * 100).toFixed(1) + '%';\n\n// Prompt for the commentary. The model may only use drivers in the notes.\nfunction buildPrompt(material, summary, notes, month, company) {\n  const ebitda = summary.find(s => s.line === 'EBITDA');\n  const varLines = material\n    .sort((x, y) => Math.abs(y.variance) - Math.abs(x.variance))\n    .map(l => `- ${l.department} | ${l.account} (${l.gl_code}) | budget ${gbp(l.budget)} | actual ${gbp(l.actual)} | variance ${gbp(l.variance)} (${pctFmt(l.variance_pct)}) ${l.direction}`)\n    .join('\\n');\n  const monthNotes = notes.filter(n => n.month === month);\n  const noteLines = monthNotes.length ? monthNotes.map(n => `- ${n.department}: ${n.note}`).join('\\n') : '- (no notes this month)';\n  return `You are an FP&A analyst writing the monthly variance commentary for ${company}, month ${month}.\n\nEBITDA: budget ${gbp(ebitda.budget)}, actual ${gbp(ebitda.actual)}, variance ${gbp(ebitda.variance)} (${pctFmt(ebitda.variance_pct)}).\n\nMaterial variances (F = favourable, U = unfavourable):\n${varLines || '- none'}\n\nDepartment notes for this month:\n${noteLines}\n\nRules:\n1. Write a 2-sentence headline on EBITDA, then one bullet per material variance, largest first.\n2. Explain a variance ONLY with a driver stated in the department notes. Never guess a reason.\n3. If no note explains a variance, write exactly: \"Driver to be confirmed with <department>.\"\n4. Use the £ figures given. Do not recalculate or invent numbers.\n5. Plain text, under 220 words.`;\n}\n\nfunction buildEmailHtml(summary, material, commentary, month, company, recon) {\n  const th = s => `<th style=\"text-align:left;padding:4px 8px;border-bottom:1px solid #999\">${s}</th>`;\n  const td = (s, right) => `<td style=\"padding:4px 8px;${right ? 'text-align:right' : ''}\">${s}</td>`;\n  const color = d => (d === 'U' ? '#b00020' : d === 'F' ? '#1b7f3b' : '#444');\n  const sumRows = summary.map(s => `<tr>${td(s.line)}${td(gbp(s.budget), 1)}${td(gbp(s.actual), 1)}${td(`<span style=\"color:${color(s.direction)}\">${gbp(s.variance)} (${pctFmt(s.variance_pct)}) ${s.direction}</span>`, 1)}</tr>`).join('');\n  const matRows = material.map(l => `<tr>${td(l.department)}${td(l.account)}${td(gbp(l.budget), 1)}${td(gbp(l.actual), 1)}${td(`<span style=\"color:${color(l.direction)}\">${gbp(l.variance)} (${pctFmt(l.variance_pct)}) ${l.direction}</span>`, 1)}</tr>`).join('');\n  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');\n  return `<div style=\"font-family:Arial,sans-serif;font-size:14px;color:#222\">\n<h2 style=\"margin:0 0 4px\">${esc(company)}: budget vs actual, ${month}</h2>\n<p style=\"margin:0 0 12px;color:#666\">Automated variance report. Reconciliation checks: ${recon.ok ? 'all passed' : 'FAILED, review before use'}.</p>\n<h3>Commentary</h3><p style=\"white-space:pre-wrap\">${esc(commentary)}</p>\n<h3>P&amp;L summary</h3><table style=\"border-collapse:collapse\">${'<tr>' + th('Line') + th('Budget') + th('Actual') + th('Variance') + '</tr>'}${sumRows}</table>\n<h3>Material variances (${material.length})</h3><table style=\"border-collapse:collapse\">${'<tr>' + th('Department') + th('Account') + th('Budget') + th('Actual') + th('Variance') + '</tr>'}${matRows || '<tr><td>None</td></tr>'}</table>\n</div>`;\n}\n\n// ---- node logic ----\nconst d = $('Calculate Variances').first().json;\nreturn [{ json: { timestamp: new Date().toISOString(), report_month: d.month, rows_processed: d.lines.length,\n  material_lines: d.material.length, reconciliation: d.recon.ok ? 'passed' : 'failed', status: 'sent' } }];"
+      },
+      "name": "Prepare Log Row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Run_Log",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "name": "Write Run Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3520,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Run Report": {
+      "main": [
+        [
+          {
+            "node": "Set Report Month",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Report Month": {
+      "main": [
+        [
+          {
+            "node": "Read Budget",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Budget": {
+      "main": [
+        [
+          {
+            "node": "Read Actuals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Actuals": {
+      "main": [
+        [
+          {
+            "node": "Read Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Config": {
+      "main": [
+        [
+          {
+            "node": "Read Notes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Notes": {
+      "main": [
+        [
+          {
+            "node": "Calculate Variances",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate Variances": {
+      "main": [
+        [
+          {
+            "node": "Draft Commentary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft Commentary": {
+      "main": [
+        [
+          {
+            "node": "Build Report Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Report Email": {
+      "main": [
+        [
+          {
+            "node": "Send Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Report": {
+      "main": [
+        [
+          {
+            "node": "Prepare Output Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Output Rows": {
+      "main": [
+        [
+          {
+            "node": "Write Variance Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Variance Output": {
+      "main": [
+        [
+          {
+            "node": "Prepare Summary Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Summary Rows": {
+      "main": [
+        [
+          {
+            "node": "Write Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Summary": {
+      "main": [
+        [
+          {
+            "node": "Prepare Log Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Log Row": {
+      "main": [
+        [
+          {
+            "node": "Write Run Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Draft Commentary",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
