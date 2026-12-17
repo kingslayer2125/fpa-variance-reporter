@@ -58,7 +58,7 @@ return [{ json: { month, company: cfg.company, lines, summary, material, recon, 
   },
   {
     parameters: {
-      model: { __rl: true, mode: 'list', value: 'claude-sonnet-4-5-20250929', cachedResultName: 'Claude Sonnet' },
+      model: { __rl: true, mode: 'list', value: 'claude-sonnet-5-5', cachedResultName: 'Claude Sonnet 5.5' },
       options: { temperature: 0.2, maxTokensToSample: 800 },
     },
     name: 'Claude Chat Model', type: '@n8n/n8n-nodes-langchain.lmChatAnthropic', typeVersion: 1.3, position: [x - 220, 520],

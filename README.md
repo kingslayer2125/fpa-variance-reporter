@@ -62,11 +62,13 @@ n8n · Google Sheets · Gmail · Claude (Anthropic API) · JavaScript (Code node
 1. Start n8n: `npx n8n`, then open http://localhost:5678.
 2. Upload `data/Kestrel_FPA_Data.xlsx` to Google Sheets and copy the sheet ID from its URL.
 3. In n8n, import `workflow.json` (Workflow menu → Import from file).
-4. Add credentials for Google Sheets, Gmail and Anthropic, and attach them to the matching nodes.
+4. Add credentials for Google Sheets, Gmail and Anthropic, and attach them to the matching nodes. In **Claude Chat Model**, pick the Claude model you want from the list.
 5. Paste your sheet ID into the Google Sheets nodes (replace `PASTE_YOUR_GOOGLE_SHEET_ID`).
 6. In **Set Report Month**, set `report_month` (for example `2025-09`) and `report_to` (your email), then click **Execute workflow**.
 
 ## Tests
+
+Needs Node.js 18+ and Python 3 with pandas (`pip install pandas`).
 
 ```bash
 npm test
