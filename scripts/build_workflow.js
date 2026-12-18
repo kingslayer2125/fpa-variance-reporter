@@ -8,11 +8,11 @@ const lib = fs.readFileSync(path.join(__dirname, '..', 'src', 'variance.js'), 'u
 const SHEET = { __rl: true, value: 'PASTE_YOUR_GOOGLE_SHEET_ID', mode: 'id' };
 const sheet = name => ({ __rl: true, value: name, mode: 'name' });
 let x = 0;
-const pos = () => [x += 220, 300];
+const pos = (gap = 240) => [x += gap, 300];
 
-const code = (name, body) => ({
+const code = (name, body, gap) => ({
   parameters: { jsCode: `// ---- shared logic (src/variance.js) ----\n${lib}\n\n// ---- node logic ----\n${body}` },
-  name, type: 'n8n-nodes-base.code', typeVersion: 2, position: pos(),
+  name, type: 'n8n-nodes-base.code', typeVersion: 2, position: pos(gap),
 });
 const read = (name, tab) => ({
   parameters: { operation: 'read', documentId: SHEET, sheetName: sheet(tab), options: {} },
@@ -61,12 +61,12 @@ return [{ json: { month, company: cfg.company, lines, summary, material, recon, 
       model: { __rl: true, mode: 'list', value: 'claude-sonnet-5-5', cachedResultName: 'Claude Sonnet 5.5' },
       options: { temperature: 0.2, maxTokensToSample: 800 },
     },
-    name: 'Claude Chat Model', type: '@n8n/n8n-nodes-langchain.lmChatAnthropic', typeVersion: 1.3, position: [x - 220, 520],
+    name: 'Claude Chat Model', type: '@n8n/n8n-nodes-langchain.lmChatAnthropic', typeVersion: 1.3, position: [x + 20, 520],
   },
   code('Build Report Email', `const d = $('Calculate Variances').first().json;
 const commentary = $json.text || '';
 const html = buildEmailHtml(d.summary, d.material, commentary, d.month, d.company, d.recon);
-return [{ json: { subject: d.company + ': budget vs actual variance report, ' + d.month, html, commentary } }];`),
+return [{ json: { subject: d.company + ': budget vs actual variance report, ' + d.month, html, commentary } }];`, 360),
   {
     parameters: {
       sendTo: "={{ $('Set Report Month').first().json.report_to }}",
@@ -91,6 +91,17 @@ return [{ json: { timestamp: new Date().toISOString(), report_month: d.month, ro
 const chain = ['Run Report', 'Set Report Month', 'Read Budget', 'Read Actuals', 'Read Config', 'Read Notes',
   'Calculate Variances', 'Draft Commentary', 'Build Report Email', 'Send Report', 'Prepare Output Rows',
   'Write Variance Output', 'Prepare Summary Rows', 'Write Summary', 'Prepare Log Row', 'Write Run Log'];
+// Lay nodes out left to right. The LLM chain node is drawn wider, so leave extra room after it.
+{
+  let px = 0;
+  for (const name of chain) {
+    const n = nodes.find(nd => nd.name === name);
+    n.position = [px, 300];
+    px += name === 'Draft Commentary' ? 380 : 240;
+  }
+  const dc = nodes.find(nd => nd.name === 'Draft Commentary');
+  nodes.find(nd => nd.name === 'Claude Chat Model').position = [dc.position[0] + 40, 540];
+}
 const connections = {};
 chain.slice(0, -1).forEach((n, i) => { connections[n] = { main: [[{ node: chain[i + 1], type: 'main', index: 0 }]] }; });
 connections['Claude Chat Model'] = { ai_languageModel: [[{ node: 'Draft Commentary', type: 'ai_languageModel', index: 0 }]] };
