@@ -19,6 +19,10 @@ Run Report → Set Report Month → Read Budget → Read Actuals → Read Config
    → Write Variance Output → Write Summary → Write Run Log (Google Sheets)
 ```
 
+The workflow imported into n8n (the red triangles mean the Google Sheets, Gmail and Anthropic credentials are not connected yet):
+
+![The workflow in n8n](docs/n8n-workflow.png)
+
 1. **Read** budget, actuals, department notes and thresholds from Google Sheets.
 2. **Match** each budget line to its actual by month, department and GL code. If any line or month is missing, the run stops.
 3. **Calculate** variance = actual − budget, in £ and %, and mark each line **F** (favourable) or **U** (unfavourable). Revenue above budget is F; a cost above budget is U.
